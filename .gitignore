@@ -1,0 +1,28 @@
+# Rust
+target/
+**/*.rs.bk
+Cargo.lock
+
+# Godot 4
+.godot/
+*.translation
+export_presets.cfg
+
+# .NET / C# (planned sensor bridge)
+bin/
+obj/
+*.user
+*.suo
+
+# IDEs & Editors
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# OS & Logs
+Thumbs.db
+Desktop.ini
+.DS_Store
+*.log
