@@ -6,7 +6,6 @@ Cargo.lock
 # Godot 4
 .godot/
 *.translation
-export_presets.cfg
 
 # .NET / C# (planned sensor bridge)
 bin/

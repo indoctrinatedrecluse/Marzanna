@@ -876,6 +876,16 @@ fn summon_daemon() -> bool {
 }
 
 fn summon_godot() {
+    if let Ok(exe) = std::env::current_exe()
+        && let Some(dir) = exe.parent()
+    {
+        let standalone = dir.join("Marzanna.exe");
+        if standalone.exists() {
+            let _ = Command::new(standalone).current_dir(dir).spawn();
+            return;
+        }
+    }
+
     let mut cmd = Command::new("godot");
     if let Some(dir) = locate_godot_project() {
         cmd.arg("--path").arg(dir);

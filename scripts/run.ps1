@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-    Builds and launches Marzanna (daemon + GDExtension + Godot 4 Altar / Quick-Peek HUD) for local Windows testing.
+    Builds (when inside source repo) and launches Marzanna (standalone Marzanna.exe or Godot 4 Altar + daemon + Quick-Peek).
 .EXAMPLE
     .\scripts\run.ps1
     .\scripts\run.ps1 -WithPeek
@@ -19,12 +19,26 @@ param(
 $ErrorActionPreference = "Stop"
 
 $RepoRoot = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path
-$Profile = if ($Release) { "release" } else { "debug" }
-if ($SkipBuild -and -not $Release -and -not (Test-Path (Join-Path $RepoRoot "target\debug\marzanna-daemon.exe")) -and (Test-Path (Join-Path $RepoRoot "target\release\marzanna-daemon.exe"))) {
-    $Profile = "release"
+$HasCargoProject = (Test-Path (Join-Path $RepoRoot "Cargo.toml")) -and (Test-Path (Join-Path $RepoRoot "crates"))
+if (-not $HasCargoProject) {
+    $SkipBuild = $true
 }
+
+$Profile = if ($Release) { "release" } else { "debug" }
 $TargetDir = Join-Path $RepoRoot "target\$Profile"
+if (-not (Test-Path (Join-Path $TargetDir "marzanna-daemon.exe"))) {
+    if (Test-Path (Join-Path $RepoRoot "marzanna-daemon.exe")) {
+        $TargetDir = $RepoRoot
+    } elseif (Test-Path (Join-Path $RepoRoot "target\release\marzanna-daemon.exe")) {
+        $TargetDir = Join-Path $RepoRoot "target\release"
+    }
+}
+
 $GodotDir = Join-Path $RepoRoot "godot"
+$StandaloneExe = Join-Path $RepoRoot "Marzanna.exe"
+if (-not (Test-Path $StandaloneExe)) {
+    $StandaloneExe = Join-Path $TargetDir "Marzanna.exe"
+}
 
 function Write-Frost($msg) {
     Write-Host "[Marzanna] $msg" -ForegroundColor Cyan
@@ -42,9 +56,9 @@ function Find-Godot {
     return $null
 }
 
-# Stop existing Marzanna processes so Windows doesn't lock target binaries during rebuild
+# Stop existing Marzanna processes so Windows doesn't lock binaries during rebuild
 if (-not $SkipBuild) {
-    foreach ($procName in @("marzanna-peek", "marzanna-daemon")) {
+    foreach ($procName in @("Marzanna", "marzanna-peek", "marzanna-daemon")) {
         $running = Get-Process -Name $procName -ErrorAction SilentlyContinue
         if ($running) {
             Write-Frost "Stopping running $procName before build..."
@@ -67,6 +81,7 @@ if (-not $SkipBuild) {
     } finally {
         Pop-Location
     }
+    $TargetDir = Join-Path $RepoRoot "target\$Profile"
 }
 
 $DaemonExe = Join-Path $TargetDir "marzanna-daemon.exe"
@@ -115,12 +130,17 @@ if ($PeekOnly -or $WithPeek) {
 }
 
 if (-not $PeekOnly) {
-    $GodotExe = Find-Godot
-    if (-not $GodotExe) {
-        throw "Could not locate godot.exe on PATH or in WinGet packages."
+    if (Test-Path $StandaloneExe) {
+        Write-Frost "Summoning Marzanna Altar ($StandaloneExe)..."
+        Start-Process -FilePath $StandaloneExe -WorkingDirectory $RepoRoot
+    } else {
+        $GodotExe = Find-Godot
+        if (-not $GodotExe) {
+            throw "Could not locate standalone Marzanna.exe or godot.exe on PATH."
+        }
+        Write-Frost "Summoning Godot 4 Altar ($GodotExe --path `"$GodotDir`")..."
+        Start-Process -FilePath $GodotExe -ArgumentList @("--path", $GodotDir) -WorkingDirectory $RepoRoot
     }
-    Write-Frost "Summoning Godot 4 Altar ($GodotExe --path `"$GodotDir`")..."
-    Start-Process -FilePath $GodotExe -ArgumentList @("--path", $GodotDir) -WorkingDirectory $RepoRoot
 }
 
-Write-Frost "Marzanna is live! Use scripts\stop.ps1 to banish background processes."
+Write-Frost "Marzanna is live! Hotkeys: Ctrl+Alt+M (Quick-Peek), Ctrl+Alt+Shift+M (Altar)."

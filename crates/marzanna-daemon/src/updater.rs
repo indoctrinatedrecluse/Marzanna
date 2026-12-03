@@ -169,13 +169,13 @@ pub fn apply_update(download_url: &str, asset_name: &str) -> Result<String, Stri
     let ps1_path = base_dir.join("apply_update.ps1");
     let script = format!(
         r#"Start-Sleep -Seconds 2
-foreach ($n in @('marzanna-peek', 'marzanna-daemon')) {{
+foreach ($n in @('Marzanna', 'marzanna-peek', 'marzanna-daemon')) {{
     Get-Process -Name $n -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
 }}
-Start-Sleep -Milliseconds 500
+Start-Sleep -Milliseconds 600
 $srcRoot = '{}'
 $nested = Get-ChildItem -Path $srcRoot -Directory | Select-Object -First 1
-if ($nested -and (Test-Path (Join-Path $nested.FullName 'marzanna-daemon.exe'))) {{
+if ($nested -and ((Test-Path (Join-Path $nested.FullName 'Marzanna.exe')) -or (Test-Path (Join-Path $nested.FullName 'marzanna-daemon.exe')) -or (Test-Path (Join-Path $nested.FullName 'target\release\marzanna-daemon.exe')))) {{
     $srcRoot = $nested.FullName
 }}
 $binSrc = $srcRoot
@@ -184,19 +184,29 @@ if (Test-Path (Join-Path $srcRoot 'target\release\marzanna-daemon.exe')) {{
 }}
 $binDst = '{}'
 $instDst = '{}'
-foreach ($bin in @('marzanna-daemon.exe', 'marzanna-peek.exe', 'marzanna_gdext.dll')) {{
+foreach ($bin in @('Marzanna.exe', 'Marzanna.pck', 'marzanna-daemon.exe', 'marzanna-peek.exe', 'marzanna_gdext.dll')) {{
     $s = Join-Path $binSrc $bin
+    if (-not (Test-Path $s)) {{ $s = Join-Path $srcRoot $bin }}
     if (Test-Path $s) {{ Copy-Item $s (Join-Path $binDst $bin) -Force }}
 }}
-if (Test-Path (Join-Path $srcRoot 'godot')) {{
+foreach ($extra in @('Marzanna-QuickPeek.cmd', 'Marzanna-Tray.cmd', 'Marzanna-Stop.cmd', 'README.md', 'CHANGELOG.md')) {{
+    $s = Join-Path $srcRoot $extra
+    if (Test-Path $s) {{ Copy-Item $s (Join-Path $instDst $extra) -Force }}
+}}
+if ((Test-Path (Join-Path $instDst 'godot')) -and (Test-Path (Join-Path $srcRoot 'godot'))) {{
     Copy-Item (Join-Path $srcRoot 'godot\*') (Join-Path $instDst 'godot') -Recurse -Force
 }}
 if (Test-Path (Join-Path $srcRoot 'scripts')) {{
+    New-Item -ItemType Directory -Force -Path (Join-Path $instDst 'scripts') | Out-Null
     Copy-Item (Join-Path $srcRoot 'scripts\*') (Join-Path $instDst 'scripts') -Recurse -Force
 }}
 $daemon = Join-Path $binDst 'marzanna-daemon.exe'
 if (Test-Path $daemon) {{
     Start-Process -FilePath $daemon -WorkingDirectory $instDst -WindowStyle Hidden
+}}
+$standalone = Join-Path $binDst 'Marzanna.exe'
+if (Test-Path $standalone) {{
+    Start-Process -FilePath $standalone -WorkingDirectory $instDst
 }}
 "#,
         extract_dir.display(),

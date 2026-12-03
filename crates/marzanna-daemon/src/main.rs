@@ -277,6 +277,19 @@ fn summon_godot_hud() {
         }
     }
 
+    if let Ok(exe) = std::env::current_exe()
+        && let Some(dir) = exe.parent()
+    {
+        let standalone = dir.join("Marzanna.exe");
+        if standalone.exists() {
+            info!("Summoning standalone Marzanna HUD: {:?}", standalone);
+            if let Err(e) = Command::new(standalone).current_dir(dir).spawn() {
+                error!("Failed to launch Marzanna.exe: {e}");
+            }
+            return;
+        }
+    }
+
     let project_dir = locate_godot_project();
     info!("Summoning Godot HUD from {:?}", project_dir);
 
