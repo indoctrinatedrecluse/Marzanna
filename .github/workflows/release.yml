@@ -1,0 +1,63 @@
+name: Release Marzanna
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  build-windows:
+    name: Build Windows x86_64 Release
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install stable Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-pc-windows-msvc
+
+      - name: Cache Cargo registry and target
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: ${{ runner.os }}-cargo-${{ hashFiles('**/Cargo.toml') }}
+
+      - name: Run unit tests
+        run: cargo test --workspace
+
+      - name: Build release binaries
+        run: cargo build --workspace --release
+
+      - name: Stage Windows release bundle
+        shell: pwsh
+        run: |
+          $tag = "${{ github.ref_name }}"
+          $stage = "dist/Marzanna-$tag-windows-x86_64"
+          New-Item -ItemType Directory -Force -Path "$stage/target/release" | Out-Null
+          Copy-Item "target/release/marzanna-daemon.exe" "$stage/target/release/" -Force
+          Copy-Item "target/release/marzanna-peek.exe" "$stage/target/release/" -Force
+          Copy-Item "target/release/marzanna_gdext.dll" "$stage/target/release/" -Force
+          Copy-Item "godot" "$stage/godot" -Recurse -Force
+          if (Test-Path "$stage/godot/.godot") {
+            Remove-Item "$stage/godot/.godot" -Recurse -Force
+          }
+          Copy-Item "scripts" "$stage/scripts" -Recurse -Force
+          Copy-Item "README.md", "CHANGELOG.md" "$stage/" -Force
+          Compress-Archive -Path "$stage" -DestinationPath "dist/Marzanna-$tag-windows-x86_64.zip" -Force
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            dist/Marzanna-${{ github.ref_name }}-windows-x86_64.zip
+          generate_release_notes: true
+          draft: false
+          prerelease: false

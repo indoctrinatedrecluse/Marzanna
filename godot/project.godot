@@ -1,0 +1,28 @@
+; Engine configuration file.
+; It's best edited using the editor UI and not directly,
+; since the parameters that go here are not all obvious.
+;
+; Format:
+;   [section] ; section goes between []
+;   param=value ; assign values to parameters
+
+config_version=5
+
+[application]
+
+config/name="Marzanna"
+config/version="0.1.0"
+config/description="Slavic mythology-themed Task Manager alternative"
+run/main_scene="res://scenes/main.tscn"
+config/features=PackedStringArray("4.7", "Forward Plus")
+config/icon="res://assets/icons/marzanna_icon.png"
+
+[display]
+
+window/size/viewport_width=1420
+window/size/viewport_height=880
+window/size/min_size=Vector2i(1040, 660)
+
+[rendering]
+
+environment/defaults/default_clear_color=Color(0.024, 0.036, 0.058, 1)
